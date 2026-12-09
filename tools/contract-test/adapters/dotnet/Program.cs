@@ -112,9 +112,11 @@ try
             var client = candidates[0].Client!;
             var methods = client.GetType().GetMethods().Where(method => method.Name == name).ToArray();
             if (methods.Length != 1) throw new InvalidOperationException($"Expected one SDK method for {name}, found {methods.Length}");
-            var task = (Task)methods[0].Invoke(client, Bind(methods[0], testCase))!;
+            var method = methods[0];
+            var task = (Task)method.Invoke(client, Bind(method, testCase))!;
             await task;
-            var response = task.GetType().IsGenericType ? task.GetType().GetProperty("Result")!.GetValue(task) : null;
+            var response = method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(Task<>)
+                ? task.GetType().GetProperty("Result")!.GetValue(task) : null;
             results.Add(new { response = Serialize(response) });
         }
         catch (Exception exception)
@@ -301,6 +303,8 @@ static object? ConvertValue(JsonElement value, Type type)
     var target = Nullable.GetUnderlyingType(type) ?? type;
     if (target == typeof(string)) return value.ToString();
     if (target == typeof(int)) return value.GetInt32();
+    if (target.IsEnum) return Enum.GetNames(target).Select(name => Enum.Parse(target, name))
+        .Single(item => Key(item.ToString()!) == Key(value.GetString()!));
     if (target == typeof(string[])) return value.ValueKind == JsonValueKind.Array
         ? value.EnumerateArray().Select(item => item.ToString()).ToArray() : new[] { value.ToString() };
     throw new InvalidOperationException($"Unsupported SDK argument type {type}");
