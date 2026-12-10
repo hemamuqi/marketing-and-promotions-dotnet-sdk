@@ -298,12 +298,14 @@ Callers should pin the reusable workflow to a published commit SHA. The
 account .NET caller temporarily uses `@main` until this new workflow is
 published; then replace it with that commit SHA.
 
-The .NET workflow excludes optional `Content-Language` from bodyless GET fixtures:
-Kiota's HTTP transport cannot attach content headers without request content.
-Required `Content-Language` on such requests fails fixture generation instead.
-Other headers and requests with bodies are still checked. Optional error cases
-also expose two Finances 401 responses whose declared bodies are not decoded by
-the generated builders.
+The .NET workflow keeps `skip-bodyless-content-language: false`, so optional
+`Content-Language` headers on bodyless GET requests are tested and will fail
+until the .NET SDK transport sends them (eBay's Account V1 API reads
+`Content-Language` on GET requests for multi-locale marketplaces). Pass
+`--skip-bodyless-content-language` locally only if you want to temporarily
+bypass that check; required `Content-Language` on bodyless GETs still fails
+fixture generation. Optional error cases also expose two Finances 401 responses
+whose declared bodies are not decoded by the generated builders.
 
 The .NET reusable workflow defaults to `specs/eBay_Graph.graphqls` and derives
 the GraphQL operations directory as `graphql/operations` beside the discovered
@@ -320,7 +322,7 @@ From the .NET SDK repository root, with .NET 10 and Node.js 22 installed:
 ```bash
 npm ci --prefix /path/to/shared/tools/contract-test
 node /path/to/shared/tools/contract-test/lib/runner.cjs \
-  --skip-bodyless-content-language --spec-directory specs/openapi \
+  --spec-directory specs/openapi \
   --graphql-schema specs/eBay_Graph.graphqls \
   --graphql-operations EBay.AccountManagement/graphql/operations -- \
   dotnet run --project /path/to/shared/tools/contract-test/adapters/dotnet/ContractAdapter.csproj \

@@ -117,6 +117,16 @@ try
             await task;
             var response = method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(Task<>)
                 ? task.GetType().GetProperty("Result")!.GetValue(task) : null;
+            if (response is Stream stream)
+            {
+                await using (stream)
+                {
+                    if (testCase.GetProperty("response").ValueKind != JsonValueKind.Null)
+                        throw new InvalidOperationException("Binary response has a non-null fixture");
+                    await stream.CopyToAsync(Stream.Null);
+                }
+                response = null;
+            }
             results.Add(new { response = Serialize(response) });
         }
         catch (Exception exception)
@@ -186,6 +196,7 @@ static object? GraphqlInput(JsonElement value, Type type)
     if (target == typeof(long)) return value.GetInt64();
     if (target == typeof(double)) return value.GetDouble();
     if (target == typeof(bool)) return value.GetBoolean();
+    if (target == typeof(DateTimeOffset)) return value.GetDateTimeOffset();
     if (target.IsEnum) return Enum.GetNames(target).Select(name => Enum.Parse(target, name))
         .Single(item => Key(item.ToString()!) == Key(value.GetString()!));
     if (target.IsGenericType && typeof(IEnumerable).IsAssignableFrom(target))
